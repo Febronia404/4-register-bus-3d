@@ -981,6 +981,12 @@ if (qs.get('view') && PRESETS[qs.get('view')]) {
   goal.target.set(p.target[0], p.target[1], p.target[2]); view.target.copy(goal.target);
 }
 if (qs.get('labels') === '0') { labelsOn = false; labelLayer.classList.add('off'); document.getElementById('btn-labels').classList.remove('on'); }
+// on a tall screen the names start hidden so the circuit reads clearly; الأسماء brings them back
+if (tallScreen() && qs.get('labels') !== '1') {
+  labelsOn = false;
+  labelLayer.classList.add('off');
+  document.getElementById('btn-labels').classList.remove('on');
+}
 applyView();
 tick();
 
