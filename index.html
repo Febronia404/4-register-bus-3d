@@ -859,8 +859,49 @@ const PRESETS = {
 };
 function goTo(name) {
   const p = PRESETS[name]; if (!p) return;
+  if (name === 'overview' && tallScreen()) { portraitOverview(); return; }
   goal.theta = p.theta; goal.phi = p.phi; goal.radius = p.radius;
   goal.target.set(p.target[0], p.target[1], p.target[2]);
+}
+
+// ---------- fit the whole circuit into the viewport ----------
+function sceneBox() {
+  const box = new THREE.Box3();
+  scene.traverse((o) => { if (o.isMesh && o !== desk) box.expandByObject(o); });
+  return box;
+}
+function fitToView(theta, phi, marginX, marginY) {
+  const box = sceneBox();
+  const target = box.getCenter(new THREE.Vector3());
+  const dir = new THREE.Vector3(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
+  const probe = new THREE.PerspectiveCamera(camera.fov, camera.aspect || 1, 1, 9000);
+  const corners = [];
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+  let lo = 10, hi = 9000;
+  for (let i = 0; i < 26; i++) {
+    const mid = (lo + hi) / 2;
+    probe.position.copy(target).addScaledVector(dir, mid);
+    probe.lookAt(target);
+    probe.updateProjectionMatrix();
+    probe.updateMatrixWorld();
+    let fits = true;
+    for (const p of corners) {
+      const q = p.clone().project(probe);
+      if (Math.abs(q.x) > marginX || Math.abs(q.y) > marginY) { fits = false; break; }
+    }
+    if (fits) hi = mid; else lo = mid;
+  }
+  return { target: target, radius: hi };
+}
+// a tall screen gets the boards running up the page, with the whole circuit in view
+function tallScreen() { return (camera.aspect || 1) < 0.95; }
+function portraitOverview() {
+  const theta = PRESETS.overview.theta - Math.PI / 2;
+  const f = fitToView(theta, PRESETS.overview.phi, 0.86, 0.72);
+  goal.theta = theta; goal.phi = PRESETS.overview.phi;
+  goal.radius = f.radius; goal.target.copy(f.target);
 }
 
 // ---------- loop ----------
@@ -922,6 +963,14 @@ drawWires();
 buildLabels();
 wireUI();
 resize();
+if (!qs.get('view') && tallScreen()) {
+  const theta = PRESETS.overview.theta - Math.PI / 2;
+  const f = fitToView(theta, PRESETS.overview.phi, 0.86, 0.72);
+  view.theta = goal.theta = theta;
+  view.phi = goal.phi = PRESETS.overview.phi;
+  view.radius = goal.radius = f.radius;
+  view.target.copy(f.target); goal.target.copy(f.target);
+}
 if (qs.get('view') && PRESETS[qs.get('view')]) {
   const p = PRESETS[qs.get('view')];
   goal.theta = view.theta = p.theta; goal.phi = view.phi = p.phi;
