@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101319">
+<link rel="icon" href="data:,">
 <title>محاكاة ٤ × 74HC595 على باص مشترك</title>
 <style>
   :root{
@@ -54,7 +55,7 @@
   .bit i.on{background:var(--red);border-color:#ffb3ad;box-shadow:0 0 9px rgba(255,85,72,.7)}
   .bit b{font-size:11px;font-variant-numeric:tabular-nums;font-weight:600}
   .bit span{font-size:8.5px;color:var(--dim)}
-  .clk{flex:0 0 54px;height:56px;border-radius:11px;border:1px solid #3a4render;border:1px solid #3a4356;
+  .clk{flex:0 0 54px;height:56px;border-radius:11px;border:1px solid #3a4356;
        background:linear-gradient(#2a3040,#1e232e);color:var(--ink);font:inherit;font-size:11px;
        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer}
   .clk span{font-weight:700;letter-spacing:.4px}
@@ -272,7 +273,7 @@
     var steps = [
       ['data', 1], ['clk', 0], ['data', 0], ['clk', 0], ['data', 1], ['clk', 0], ['data', 1], ['clk', 0],
       ['sel', 1],
-      ['data', 1], ['clk', 1], ['data', 0], ['clk', 1], ['data', 1], ['clk', 1], ['data', 0], ['clk', 1]
+      ['clk', 1], ['clk', 1]
     ];
     var n = 0;
     (function step(){
