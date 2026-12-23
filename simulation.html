@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101319">
+<title>محاكاة ٤ × 74HC595 على باص مشترك</title>
+<style>
+  :root{
+    --bg:#101319; --panel:#181c24; --panel2:#212632; --line:#2b3240;
+    --ink:#e9ecf3; --dim:#8b93a6; --amber:#f2b544; --red:#ff5548; --green:#39d98a;
+    --chip:#232833;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    font-size:14px;line-height:1.3;
+    min-height:100dvh;display:flex;flex-direction:column;gap:7px;
+    padding:9px 9px 12px;
+  }
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  h1{margin:0;font-size:17px;font-weight:700}
+  .sub{font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums;text-align:left;line-height:1.25}
+
+  /* ---------- bus ---------- */
+  .bus{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;
+       display:flex;align-items:center;gap:10px}
+  .bus .lbl{font-size:12px;color:var(--dim);line-height:1.15;flex:0 0 auto}
+  .bus .lbl b{display:block;color:var(--ink);font-size:13px}
+  .busleds{display:flex;gap:9px;flex:1;justify-content:center}
+  .bcell{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;color:var(--dim)}
+  .bcell i{width:20px;height:20px;border-radius:50%;display:block;background:#2a2f3b;border:1px solid #39404f}
+  .bcell i.on{background:var(--green);border-color:#9df0c6;box-shadow:0 0 10px rgba(57,217,138,.75)}
+  .bus .val{font-variant-numeric:tabular-nums;font-size:13px;letter-spacing:1px;min-width:64px;text-align:center}
+  .bus .val small{display:block;font-size:9px;color:var(--dim);letter-spacing:0}
+
+  /* ---------- registers ---------- */
+  .regs{display:flex;flex-direction:column;gap:6px;flex:1 1 auto}
+  .reg{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
+       border-radius:12px;padding:6px 7px;transition:border-color .12s, box-shadow .12s;
+       flex:1 1 0;min-height:84px}
+  .reg.sel{border-color:var(--amber);box-shadow:0 0 0 1px rgba(242,181,68,.35) inset}
+  .chip{flex:0 0 62px;background:var(--chip);border:1px solid #333a49;border-radius:8px;padding:4px 4px 3px;text-align:center}
+  .chip .cn{display:block;font-size:11px;font-weight:700;letter-spacing:.3px}
+  .chip .num{font-size:9px;color:var(--dim)}
+  .chip .din{display:block;font-size:9px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+  .reg.sel .chip{border-color:rgba(242,181,68,.7)}
+  .reg.sel .chip .num{color:var(--amber)}
+  .bits{display:flex;flex:1;justify-content:space-around;gap:2px}
+  .bit{display:flex;flex-direction:column;align-items:center;gap:1px;width:38px}
+  .bit i{width:16px;height:16px;border-radius:50%;background:#2a2f3b;border:1px solid #39404f;display:block}
+  .bit i.on{background:var(--red);border-color:#ffb3ad;box-shadow:0 0 9px rgba(255,85,72,.7)}
+  .bit b{font-size:11px;font-variant-numeric:tabular-nums;font-weight:600}
+  .bit span{font-size:8.5px;color:var(--dim)}
+  .clk{flex:0 0 54px;height:56px;border-radius:11px;border:1px solid #3a4render;border:1px solid #3a4356;
+       background:linear-gradient(#2a3040,#1e232e);color:var(--ink);font:inherit;font-size:11px;
+       display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer}
+  .clk span{font-weight:700;letter-spacing:.4px}
+  .clk em{font-style:normal;font-size:9px;color:var(--dim)}
+  .clk:active,.clk.press{background:linear-gradient(#f2b544,#d99a24);color:#1a1a1a;border-color:#f7cd7d}
+  .clk:active em,.clk.press em{color:#3a2c08}
+
+  /* ---------- controls ---------- */
+  .ctrl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 8px;
+        display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+  .row{display:flex;align-items:center;gap:6px}
+  .sw{flex:1;height:44px;border-radius:10px;border:1px solid #3a4356;background:var(--panel2);color:var(--ink);
+      font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+  .sw b{font-size:16px;font-variant-numeric:tabular-nums;color:var(--amber)}
+  .sw:active{background:#2c3342}
+  .dec{flex:1;font-size:10.5px;color:var(--dim);line-height:1.3}
+  .dec b{color:var(--ink);font-weight:600}
+  .dots{display:flex;gap:5px;align-items:center;width:100%}
+  .pill{flex:1;height:24px;border-radius:6px;border:1px solid #333b4b;background:#1d222c;color:#8b93a6;
+        font-size:9.5px;display:flex;align-items:center;justify-content:center;gap:4px;
+        font-variant-numeric:tabular-nums}
+  .pill i{width:6px;height:6px;border-radius:50%;background:#39404f;display:block}
+  .pill.on{border-color:rgba(242,181,68,.7);color:#f7d9a2;background:#2a2416}
+  .pill.on i{background:var(--amber);box-shadow:0 0 6px rgba(242,181,68,.8)}
+  .act{height:34px;padding:0 12px;border-radius:9px;border:1px solid #3a4356;background:var(--panel2);
+       color:var(--ink);font:inherit;font-size:11px;cursor:pointer}
+  .act:active{background:#2c3342}
+  .act.amber{border-color:rgba(242,181,68,.55);color:#f7d9a2}
+
+  details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:11px}
+  details summary{cursor:pointer;padding:9px 0;font-size:11.5px;color:#cdd4e2;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary::before{content:"▾ ";color:var(--dim)}
+  details[open] summary::before{content:"▴ "}
+  details .body{padding:0 0 10px;color:#b9c1d0;line-height:1.55}
+  details h3{font-size:11px;margin:8px 0 3px;color:#dfe5ef}
+  details ul{margin:0;padding-inline-start:16px}
+  details li{margin:0 0 3px}
+  details code{font-size:10px;background:#0d1016;padding:1px 4px;border-radius:4px;color:#e9c987}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>محاكاة الدائرة</h1>
+  <div class="sub">٤ ريجسترات 595 · ٤ بافرز 125<br>ديكودر 139 · باص ٤ بت</div>
+</header>
+
+<section class="bus">
+  <div class="lbl">الباص<b>٤ بت</b></div>
+  <div class="busleds" id="busleds"></div>
+  <div class="val"><span id="busbin">0000</span><small id="bushex">0h</small></div>
+</section>
+
+<section class="regs" id="regs"></section>
+
+<section class="ctrl">
+  <div class="row">
+    <button class="sw" id="dataBtn">D9 <b>0</b></button>
+    <button class="sw" id="a0Btn">A0 <b>0</b></button>
+    <button class="sw" id="a1Btn">A1 <b>0</b></button>
+  </div>
+  <div class="dec" id="decode"></div>
+  <div class="dots" id="ydots"></div>
+  <div class="row">
+    <button class="act amber" id="demoBtn">جرّب مثال</button>
+    <button class="act" id="clrBtn">تصفير</button>
+  </div>
+</section>
+
+<details>
+  <summary>إزاي ده مطابق للدائرة</summary>
+  <div class="body">
+    <h3>التوصيل</h3>
+    <ul>
+      <li><code>D9</code> من الأردوينو رايح <code>DS</code> بتاع 595 #1، و<code>QH'</code> من كل واحد رايح <code>DS</code> اللي بعده.</li>
+      <li>كل 595 ليه زر كلوك لوحده على <code>SHCP</code> و<code>STCP</code> مع بعض (مفيش لاتش منفصل)، و<code>MR</code> على <code>+5V</code>، و<code>OE</code> على الأرضي.</li>
+      <li>المخارج <code>Q0..Q3</code> لكل 595 على ٤ ليدات بـ 330Ω، يعني ١٦ ليد.</li>
+      <li>الـ 74HC139: نص واحد شغال، <code>A0</code> و<code>A1</code> من الأردوينو، والمخارج <code>1Y0..1Y3</code> رايحة على <code>/OE</code> بتاع البافرز. المخارج active low، فبافر واحد بس هو اللي بيمسك الباص.</li>
+      <li>الـ 74HC125: كل واحد واخد ٤ بت من الريجستر بتاعه، ومخارجهم كلهم على نفس خطوط الباص الأربعة، وعلى الباص ٤ ليدات بـ 330Ω.</li>
+    </ul>
+    <h3>حاجات متحاكية بالتبسيط</h3>
+    <ul>
+      <li>كل 595 هنا ٤ بت (<code>Q0..Q3</code>)، والبت الرابع هو اللي بيخرج على <code>QH'</code>. الشيب الحقيقي ٨ بت، بس انتي مستخدمة ٤.</li>
+      <li>النص التاني من الـ 139 مقفول (<code>A0=A1=0</code> و<code>/E2</code> على <code>+5V</code>) ومش مرسوم، لأن مفيش بافرز تانيين يختارهم.</li>
+      <li>المقاومات مش متحاكية، هي للتيار بس.</li>
+      <li>زر التصفير مش على البورد: <code>MR</code> متوصل <code>+5V</code>، الزر هنا للراحة.</li>
+    </ul>
+    <h3>ملاحظة عن التسلسل</h3>
+    <ul>
+      <li>كل زر كلوك بيحرّك ريجستره هو بس. عشان تنقلي بت من ريجستر للي بعده، دوسي كلوك الأول وبعده كلوك اللي بعده: البت اللي خرج على <code>QH'</code> هو اللي هيتاخد.</li>
+    </ul>
+  </div>
+</details>
+
+<script>
+(function(){
+  "use strict";
+  var N = 4;
+  var S = { data: 0, sel: 0, regs: [] };
+  for (var i = 0; i < N; i++) S.regs.push([0,0,0,0]);
+
+  var regsEl = document.getElementById('regs');
+  var busEl  = document.getElementById('busleds');
+  var ydots  = document.getElementById('ydots');
+  var rows = [], busCells = [], yCells = [];
+
+  // build the four register cards
+  for (var r = 0; r < N; r++) {
+    var d = document.createElement('div');
+    d.className = 'reg';
+    var bits = '';
+    for (var b = 0; b < 4; b++) {
+      bits += '<div class="bit"><i></i><b>0</b><span>Q' + b + '</span></div>';
+    }
+    d.innerHTML =
+      '<div class="chip"><span class="cn">595</span><span class="num">#' + (r+1) + '</span>' +
+      '<span class="din"></span></div>' +
+      '<div class="bits">' + bits + '</div>' +
+      '<button class="clk"><span>CLK</span><em>' + (r+1) + '</em></button>';
+    regsEl.appendChild(d);
+    rows.push(d);
+    d.querySelector('.clk').addEventListener('click', function(r){
+      return function(){ press(this); clock(r); };
+    }(r));
+  }
+
+  // bus LEDs
+  for (var k = 0; k < 4; k++) {
+    var c = document.createElement('div');
+    c.className = 'bcell';
+    c.innerHTML = '<i></i><span>B' + k + '</span>';
+    busEl.appendChild(c);
+    busCells.push(c.firstChild);
+  }
+  // 1Y outputs of the 139, one pill each
+  for (var y = 0; y < 4; y++) {
+    var pill = document.createElement('div');
+    pill.className = 'pill';
+    pill.innerHTML = '<i></i>1Y' + y;
+    ydots.appendChild(pill);
+    yCells.push(pill);
+  }
+
+  function press(btn){
+    btn.classList.add('press');
+    setTimeout(function(){ btn.classList.remove('press'); }, 130);
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch(e){} }
+  }
+
+  function serialIn(i){
+    return i === 0 ? S.data : S.regs[i-1][3];
+  }
+
+  function clock(i){
+    var r = S.regs[i];
+    var din = serialIn(i);
+    S.regs[i] = [din, r[0], r[1], r[2]];
+    render();
+  }
+
+  function render(){
+    var sel = S.sel;
+    // registers
+    for (var i = 0; i < N; i++) {
+      var row = rows[i], bits = S.regs[i];
+      row.classList.toggle('sel', i === sel);
+      row.querySelector('.din').textContent = i === 0 ? ('DS←D9 ' + S.data) : ("DS←QH'" + i);
+      var cells = row.querySelectorAll('.bit');
+      for (var b = 0; b < 4; b++) {
+        var on = bits[b] === 1;
+        cells[b].querySelector('i').classList.toggle('on', on);
+        cells[b].querySelector('b').textContent = on ? '1' : '0';
+      }
+    }
+    // bus shows the selected register
+    var bus = S.regs[sel];
+    var bin = '';
+    for (var b2 = 3; b2 >= 0; b2--) bin += bus[b2];
+    for (var k = 0; k < 4; k++) busCells[k].classList.toggle('on', bus[k] === 1);
+    document.getElementById('busbin').textContent = bin;
+    document.getElementById('bushex').textContent = parseInt(bin, 2).toString(16).toUpperCase() + 'h';
+    // 139 outputs
+    for (var y = 0; y < 4; y++) yCells[y].classList.toggle('on', y === sel);
+    document.getElementById('decode').innerHTML =
+      'A1A0 = <b>' + ((sel>>1)&1) + ((sel)&1) + '</b> → <b>1Y' + sel + '</b> شغال، بافر ' + (sel+1) + ' على الباص';
+    // switches
+    document.querySelector('#dataBtn b').textContent = S.data;
+    document.querySelector('#a0Btn b').textContent = S.sel & 1;
+    document.querySelector('#a1Btn b').textContent = (S.sel >> 1) & 1;
+  }
+
+  function bindSwitch(id, fn){
+    var el = document.getElementById(id);
+    el.addEventListener('click', function(){ press(el); fn(); render(); });
+  }
+  bindSwitch('dataBtn', function(){ S.data = S.data ? 0 : 1; });
+  bindSwitch('a0Btn',   function(){ S.sel = S.sel ^ 1; });
+  bindSwitch('a1Btn',   function(){ S.sel = S.sel ^ 2; });
+
+  document.getElementById('clrBtn').addEventListener('click', function(){
+    press(this);
+    for (var i = 0; i < N; i++) S.regs[i] = [0,0,0,0];
+    render();
+  });
+
+  // scripted demo: four bits into reg 1, look at the bus, then two bits into reg 2
+  var demoBtn = document.getElementById('demoBtn'), running = false;
+  demoBtn.addEventListener('click', function(){
+    if (running) return;
+    running = true;
+    press(demoBtn);
+    for (var i = 0; i < N; i++) S.regs[i] = [0,0,0,0];
+    S.sel = 0; S.data = 0; render();
+    var steps = [
+      ['data', 1], ['clk', 0], ['data', 0], ['clk', 0], ['data', 1], ['clk', 0], ['data', 1], ['clk', 0],
+      ['sel', 1],
+      ['data', 1], ['clk', 1], ['data', 0], ['clk', 1], ['data', 1], ['clk', 1], ['data', 0], ['clk', 1]
+    ];
+    var n = 0;
+    (function step(){
+      if (n >= steps.length) { running = false; return; }
+      var s = steps[n++];
+      if (s[0] === 'data') { S.data = s[1]; render(); }
+      else if (s[0] === 'sel') { S.sel = s[1]; render(); }
+      else { press(rows[s[1]].querySelector('.clk')); clock(s[1]); }
+      setTimeout(step, 420);
+    })();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
